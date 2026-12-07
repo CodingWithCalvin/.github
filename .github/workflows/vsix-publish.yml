@@ -15,10 +15,21 @@ on:
         description: 'VS Marketplace ID (e.g., CodingWithCalvin.VS-BreakpointNotifier)'
         required: true
         type: string
+      release-only:
+        description: 'Prepare the GitHub release for a caller-owned Trusted Publishing job'
+        type: boolean
+        default: false
+    outputs:
+      version:
+        description: 'Tag containing the released VSIX'
+        value: ${{ jobs.publish.outputs.version }}
+      vsix-file:
+        description: 'Name of the VSIX asset attached to the release'
+        value: ${{ jobs.publish.outputs.vsix-file }}
     secrets:
       VS_PAT:
-        description: 'Visual Studio Marketplace PAT'
-        required: true
+        description: 'Visual Studio Marketplace PAT for callers that publish in this workflow'
+        required: false
 
 env:
   INFO_FILE: CodingWithCalvin.${{ inputs.extension-name }}.info
@@ -29,7 +40,6 @@ jobs:
   changelog:
     name: Generate Changelog
     uses: CodingWithCalvin/.github/.github/workflows/generate-changelog.yml@main
-    secrets: inherit
 
   publish:
     needs: changelog
@@ -38,6 +48,7 @@ jobs:
       contents: write
     outputs:
       version: ${{ steps.artifact_manifest.outputs.version }}
+      vsix-file: ${{ env.VSIX_FILE }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -63,9 +74,10 @@ jobs:
           makeLatest: true
           commit: ${{ steps.artifact_manifest.outputs.sha }}
           tag: ${{ steps.artifact_manifest.outputs.version }}
+          skipIfReleaseExists: ${{ inputs.release-only }}
 
       - name: 4. Publish Release to Marketplace
-        if: success()
+        if: ${{ !inputs.release-only }}
         uses: CodingWithCalvin/GHA-VSMarketplacePublisher@v1
         with:
           marketplace-pat: ${{ secrets.VS_PAT }}

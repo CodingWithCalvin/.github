@@ -1,0 +1,33 @@
+name: Publish a released VSIX
+description: Publish a GitHub release asset using the calling workflow's Marketplace policy
+inputs:
+  version:
+    description: GitHub release tag
+    required: true
+  vsix-file:
+    description: Name of the VSIX asset on the release
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Check out the release's Marketplace manifest and overview
+      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        ref: refs/tags/${{ inputs.version }}
+        persist-credentials: false
+
+    - name: Download the released VSIX
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RELEASE_TAG: ${{ inputs.version }}
+        VSIX_FILE: ${{ inputs.vsix-file }}
+      run: gh release download "$env:RELEASE_TAG" --repo "$env:GITHUB_REPOSITORY" --pattern "$env:VSIX_FILE" --dir artifact
+
+    - name: Publish to Visual Studio Marketplace
+      uses: madskristensen/publish-marketplace@361d1d0c6107ce1ddcd331c9767ea0a4f9ec79d5 # v2.2.2
+      with:
+        extension-file: ./artifact/${{ inputs.vsix-file }}
+        publish-manifest-file: ./resources/extension.manifest.json
+        oidc: 'true'
